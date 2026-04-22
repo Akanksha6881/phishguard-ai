@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pkl
+venv/
+.env
+backend/data/
+*.egg-info/
+.DS_Store

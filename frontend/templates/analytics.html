@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Analytics — PhishGuard AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:#050a0e;--bg2:#080f15;--panel:#0b141c;--panel2:#0e1a24;
+  --border:#1a2e3d;--accent:#00d4ff;--accent2:#0094ff;
+  --danger:#ff3366;--warn:#ff8c00;--safe:#00e87a;
+  --text:#c8dde8;--text-dim:#4a6678;--text-muted:#2a4052;
+  --font-mono:'Share Tech Mono',monospace;--font-ui:'Rajdhani',sans-serif;--font-head:'Orbitron',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui);min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.12) 2px,rgba(0,0,0,0.12) 4px);pointer-events:none;z-index:9999;}
+.grid-bg{position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+nav{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(5,10,14,0.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 2rem;height:60px;}
+.nav-logo{font-family:var(--font-head);font-size:1.1rem;font-weight:700;color:var(--accent);letter-spacing:2px;text-decoration:none;display:flex;align-items:center;gap:10px;}
+.nav-logo .logo-shield{width:30px;height:30px;border:2px solid var(--accent);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:0.9rem;}
+.nav-links{display:flex;gap:2rem;list-style:none;}
+.nav-links a{color:var(--text-dim);text-decoration:none;font-size:0.85rem;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;transition:color 0.2s;}
+.nav-links a:hover,.nav-links a.active{color:var(--accent);}
+.nav-status{display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:0.72rem;color:var(--safe);}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--safe);animation:blink 1.5s step-end infinite;}
+@keyframes blink{50%{opacity:0;}}
+
+.page{position:relative;z-index:1;padding-top:80px;max-width:1300px;margin:0 auto;}
+.page-header{padding:2rem 2rem 0;margin-bottom:2rem;}
+.page-label{font-family:var(--font-mono);font-size:0.72rem;color:var(--accent);letter-spacing:3px;text-transform:uppercase;margin-bottom:0.5rem;}
+.page-title{font-family:var(--font-head);font-size:1.8rem;font-weight:700;}
+
+/* ─── KPI CARDS ──────────────────────────────────── */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--border);border:1px solid var(--border);margin:0 2rem 2rem;}
+.kpi-card{background:var(--panel);padding:1.5rem 1.8rem;}
+.kpi-label{font-family:var(--font-mono);font-size:0.68rem;color:var(--text-muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:0.5rem;}
+.kpi-val{font-family:var(--font-head);font-size:2.4rem;font-weight:900;line-height:1;}
+.kpi-val.total{color:var(--accent);}
+.kpi-val.phishing{color:var(--danger);}
+.kpi-val.suspicious{color:var(--warn);}
+.kpi-val.safe{color:var(--safe);}
+.kpi-sub{font-family:var(--font-mono);font-size:0.68rem;color:var(--text-muted);margin-top:4px;}
+
+/* ─── CHART GRID ──────────────────────────────────── */
+.chart-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);border:1px solid var(--border);margin:0 2rem 2rem;}
+.chart-card{background:var(--panel);padding:1.8rem;}
+.chart-title{font-family:var(--font-head);font-size:0.78rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--accent);margin-bottom:1.2rem;display:flex;align-items:center;gap:8px;}
+.chart-title::before{content:'//';color:var(--text-muted);}
+.chart-wrap{position:relative;height:250px;}
+
+/* ─── FULL WIDTH CHART ───────────────────────────── */
+.chart-full{background:var(--panel);padding:1.8rem;border:1px solid var(--border);margin:0 2rem 2rem;}
+
+/* ─── EMPTY STATE ─────────────────────────────────── */
+.empty-analytics{text-align:center;padding:5rem 2rem;color:var(--text-dim);}
+.empty-analytics .ei{font-size:4rem;opacity:0.3;margin-bottom:1rem;}
+.empty-analytics p{font-family:var(--font-mono);font-size:0.8rem;color:var(--text-muted);margin-bottom:1.5rem;}
+.btn-go{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;border:none;font-family:var(--font-ui);font-size:0.85rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;text-decoration:none;border-radius:3px;}
+
+@media(max-width:768px){
+  .kpi-grid{grid-template-columns:repeat(2,1fr);}
+  .chart-grid{grid-template-columns:1fr;}
+  .kpi-grid,.chart-grid,.chart-full{margin-left:1rem;margin-right:1rem;}
+  .nav-links{display:none;}
+}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<nav>
+  <a href="/" class="nav-logo"><div class="logo-shield">🛡</div>PHISHGUARD</a>
+  <ul class="nav-links">
+    <li><a href="/">Home</a></li>
+    <li><a href="/scan">Scan Email</a></li>
+    <li><a href="/history">History</a></li>
+    <li><a href="/analytics" class="active">Analytics</a></li>
+  </ul>
+  <div class="nav-status"><div class="status-dot"></div>SYSTEM ONLINE</div>
+</nav>
+
+<div class="page">
+  <div class="page-header">
+    <div class="page-label">// THREAT INTELLIGENCE DASHBOARD</div>
+    <h1 class="page-title">Analytics Overview</h1>
+  </div>
+
+  <div id="mainContent">
+    <!-- dynamically rendered -->
+  </div>
+</div>
+
+<script>
+Chart.defaults.color = '#4a6678';
+Chart.defaults.borderColor = '#1a2e3d';
+Chart.defaults.font.family = "'Share Tech Mono', monospace";
+
+async function loadAnalytics() {
+  try {
+    const res = await fetch('/api/analytics');
+    const data = await res.json();
+    renderAnalytics(data);
+  } catch (e) {
+    document.getElementById('mainContent').innerHTML = '<div class="empty-analytics"><div class="ei">⚠️</div><p>Could not load analytics</p></div>';
+  }
+}
+
+function renderAnalytics(data) {
+  const main = document.getElementById('mainContent');
+
+  if (data.total === 0) {
+    main.innerHTML = `
+      <div class="empty-analytics">
+        <div class="ei">📊</div>
+        <p>NO SCAN DATA YET</p>
+        <p style="font-size:0.65rem">Run some email scans to see analytics</p>
+        <a href="/scan" class="btn-go">⚡ SCAN YOUR FIRST EMAIL</a>
+      </div>`;
+    return;
+  }
+
+  main.innerHTML = `
+    <!-- KPI CARDS -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Total Scans</div>
+        <div class="kpi-val total">${data.total}</div>
+        <div class="kpi-sub">All time</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Phishing</div>
+        <div class="kpi-val phishing">${data.phishing}</div>
+        <div class="kpi-sub">${data.phishing_pct}% of scans</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Suspicious</div>
+        <div class="kpi-val suspicious">${data.suspicious}</div>
+        <div class="kpi-sub">${data.suspicious_pct}% of scans</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Safe</div>
+        <div class="kpi-val safe">${data.safe}</div>
+        <div class="kpi-sub">Avg score: ${data.avg_score}</div>
+      </div>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="chart-grid">
+      <div class="chart-card">
+        <div class="chart-title">THREAT DISTRIBUTION</div>
+        <div class="chart-wrap"><canvas id="chartDonut"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">RISK SCORE DISTRIBUTION</div>
+        <div class="chart-wrap"><canvas id="chartBar"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-full">
+      <div class="chart-title">RECENT SCAN TIMELINE</div>
+      <div class="chart-wrap" style="height:200px"><canvas id="chartLine"></canvas></div>
+    </div>
+  `;
+
+  // ── Donut Chart ─────────────────────────────────────────
+  new Chart(document.getElementById('chartDonut'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Phishing', 'Suspicious', 'Safe'],
+      datasets: [{
+        data: [data.phishing, data.suspicious, data.safe],
+        backgroundColor: ['rgba(255,51,102,0.8)', 'rgba(255,140,0,0.8)', 'rgba(0,232,122,0.8)'],
+        borderColor: ['#ff3366', '#ff8c00', '#00e87a'],
+        borderWidth: 2,
+        hoverOffset: 8,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { padding: 20, font: { size: 11 } } }
+      },
+      cutout: '65%',
+    }
+  });
+
+  // ── Bar Chart ─────────────────────────────────────────
+  const dist = data.score_distribution || [];
+  new Chart(document.getElementById('chartBar'), {
+    type: 'bar',
+    data: {
+      labels: dist.map(d => d.range),
+      datasets: [{
+        label: 'Emails',
+        data: dist.map(d => d.count),
+        backgroundColor: dist.map((d, i) => {
+          const colors = ['rgba(0,232,122,0.6)','rgba(0,232,122,0.4)','rgba(255,204,0,0.6)','rgba(255,140,0,0.7)','rgba(255,51,102,0.8)'];
+          return colors[i] || 'rgba(0,212,255,0.5)';
+        }),
+        borderColor: dist.map((d, i) => {
+          const c = ['#00e87a','#00c866','#ffcc00','#ff8c00','#ff3366'];
+          return c[i] || '#00d4ff';
+        }),
+        borderWidth: 1, borderRadius: 3,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, ticks: { stepSize: 1 }, grid: { color: 'rgba(26,46,61,0.8)' } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+
+  // ── Line Chart ─────────────────────────────────────────
+  const tl = data.timeline || [];
+  const lineColors = tl.map(t => t.verdict === 'PHISHING' ? '#ff3366' : t.verdict === 'SUSPICIOUS' ? '#ff8c00' : '#00e87a');
+  new Chart(document.getElementById('chartLine'), {
+    type: 'line',
+    data: {
+      labels: tl.map(t => '#' + t.id),
+      datasets: [{
+        label: 'Risk Score',
+        data: tl.map(t => t.score),
+        borderColor: '#00d4ff',
+        backgroundColor: 'rgba(0,212,255,0.08)',
+        pointBackgroundColor: lineColors,
+        pointBorderColor: lineColors,
+        pointRadius: 6, pointHoverRadius: 8,
+        fill: true, tension: 0.4, borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { min: 0, max: 100, grid: { color: 'rgba(26,46,61,0.8)' }, ticks: { callback: v => v + '/100' } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+loadAnalytics();
+</script>
+</body>
+</html>

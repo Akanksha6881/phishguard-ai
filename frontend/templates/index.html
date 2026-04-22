@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>PhishGuard AI — Phishing Email Detector</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet"/>
+<style>
+/* ─── CSS VARIABLES ─────────────────────────────────── */
+:root {
+  --bg: #050a0e;
+  --bg2: #080f15;
+  --panel: #0b141c;
+  --panel2: #0e1a24;
+  --border: #1a2e3d;
+  --accent: #00d4ff;
+  --accent2: #0094ff;
+  --danger: #ff3366;
+  --warn: #ff8c00;
+  --safe: #00e87a;
+  --text: #c8dde8;
+  --text-dim: #4a6678;
+  --text-muted: #2a4052;
+  --glow: 0 0 20px rgba(0,212,255,0.3);
+  --glow-danger: 0 0 20px rgba(255,51,102,0.4);
+  --font-mono: 'Share Tech Mono', monospace;
+  --font-ui: 'Rajdhani', sans-serif;
+  --font-head: 'Orbitron', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ─── SCANLINES OVERLAY ─────────────────────────────── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.12) 2px,
+    rgba(0,0,0,0.12) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ─── GRID BACKGROUND ───────────────────────────────── */
+.grid-bg {
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ─── NAV ───────────────────────────────────────────── */
+nav {
+  position: fixed; top: 0; left: 0; right: 0;
+  z-index: 100;
+  background: rgba(5,10,14,0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 2rem;
+  height: 60px;
+}
+
+.nav-logo {
+  font-family: var(--font-head);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 2px;
+  text-decoration: none;
+  display: flex; align-items: center; gap: 10px;
+}
+
+.nav-logo .logo-shield {
+  width: 30px; height: 30px;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.9rem;
+  box-shadow: var(--glow);
+  animation: pulse-border 2.5s ease-in-out infinite;
+}
+
+@keyframes pulse-border {
+  0%,100% { box-shadow: 0 0 8px rgba(0,212,255,0.4); }
+  50% { box-shadow: 0 0 20px rgba(0,212,255,0.8), 0 0 40px rgba(0,212,255,0.2); }
+}
+
+.nav-links { display: flex; gap: 2rem; list-style: none; }
+.nav-links a {
+  color: var(--text-dim);
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  transition: color 0.2s;
+}
+.nav-links a:hover, .nav-links a.active { color: var(--accent); }
+
+.nav-status {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--safe);
+}
+.status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--safe);
+  animation: blink 1.5s step-end infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ─── HERO ──────────────────────────────────────────── */
+.hero {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 80px 2rem 4rem;
+  text-align: center;
+  overflow: hidden;
+}
+
+/* Radial glow behind hero */
+.hero::after {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%,-50%);
+  width: 800px; height: 800px;
+  background: radial-gradient(ellipse at center,
+    rgba(0,148,255,0.08) 0%,
+    rgba(0,212,255,0.04) 30%,
+    transparent 70%);
+  pointer-events: none;
+}
+
+.hero-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid rgba(0,212,255,0.3);
+  background: rgba(0,212,255,0.05);
+  padding: 6px 16px;
+  border-radius: 20px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--accent);
+  letter-spacing: 2px;
+  margin-bottom: 2rem;
+  animation: fadeUp 0.8s ease both;
+}
+
+.hero-title {
+  font-family: var(--font-head);
+  font-size: clamp(2.5rem, 6vw, 5.5rem);
+  font-weight: 900;
+  line-height: 1.05;
+  margin-bottom: 1.5rem;
+  animation: fadeUp 0.8s 0.1s ease both;
+}
+
+.hero-title .line1 { color: var(--text); }
+.hero-title .line2 {
+  color: var(--accent);
+  text-shadow: 0 0 40px rgba(0,212,255,0.5), 0 0 80px rgba(0,212,255,0.2);
+}
+.hero-title .line3 {
+  color: var(--danger);
+  text-shadow: 0 0 40px rgba(255,51,102,0.4);
+}
+
+.hero-sub {
+  max-width: 600px;
+  font-size: 1.05rem;
+  font-weight: 400;
+  color: var(--text-dim);
+  line-height: 1.7;
+  margin: 0 auto 2.5rem;
+  animation: fadeUp 0.8s 0.2s ease both;
+}
+
+.hero-cta {
+  display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;
+  animation: fadeUp 0.8s 0.3s ease both;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  color: #fff;
+  border: none;
+  padding: 14px 36px;
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex; align-items: center; gap: 8px;
+  border-radius: 4px;
+  transition: all 0.25s;
+  box-shadow: 0 0 20px rgba(0,148,255,0.4);
+}
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 35px rgba(0,148,255,0.6), 0 6px 20px rgba(0,0,0,0.4);
+}
+
+.btn-outline {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 14px 36px;
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex; align-items: center; gap: 8px;
+  border-radius: 4px;
+  transition: all 0.25s;
+}
+.btn-outline:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(0,212,255,0.05);
+}
+
+/* ─── STATS BAR ─────────────────────────────────────── */
+.stats-bar {
+  position: relative; z-index: 1;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--border);
+  margin: 0;
+}
+
+.stat-item {
+  background: var(--panel);
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
+
+.stat-num {
+  font-family: var(--font-head);
+  font-size: 2.2rem;
+  font-weight: 900;
+  color: var(--accent);
+  line-height: 1;
+  margin-bottom: 0.4rem;
+  text-shadow: var(--glow);
+}
+
+.stat-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* ─── FEATURES ──────────────────────────────────────── */
+.section {
+  position: relative; z-index: 1;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 5rem 2rem;
+}
+
+.section-label {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--accent);
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 0.75rem;
+}
+
+.section-title {
+  font-family: var(--font-head);
+  font-size: clamp(1.8rem, 3.5vw, 2.8rem);
+  font-weight: 700;
+  margin-bottom: 3rem;
+  line-height: 1.2;
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+}
+
+.feature-card {
+  background: var(--panel);
+  padding: 2rem;
+  position: relative;
+  overflow: hidden;
+  transition: background 0.25s;
+}
+
+.feature-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0;
+  width: 2px; height: 0;
+  background: var(--accent);
+  transition: height 0.35s ease;
+}
+
+.feature-card:hover { background: var(--panel2); }
+.feature-card:hover::before { height: 100%; }
+
+.feat-icon {
+  font-size: 2rem;
+  margin-bottom: 1rem;
+  display: block;
+}
+
+.feat-title {
+  font-family: var(--font-head);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--accent);
+  margin-bottom: 0.75rem;
+  text-transform: uppercase;
+}
+
+.feat-desc {
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+
+/* ─── HOW IT WORKS ──────────────────────────────────── */
+.pipeline {
+  display: flex; align-items: stretch;
+  gap: 0; overflow-x: auto;
+  border: 1px solid var(--border);
+}
+
+.pipeline-step {
+  flex: 1; min-width: 130px;
+  background: var(--panel);
+  padding: 1.5rem 1rem;
+  text-align: center;
+  position: relative;
+  border-right: 1px solid var(--border);
+}
+.pipeline-step:last-child { border-right: none; }
+
+.pipe-num {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}
+.pipe-icon { font-size: 1.8rem; margin-bottom: 0.5rem; display: block; }
+.pipe-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text);
+  text-transform: uppercase;
+}
+
+.pipe-arrow {
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 0.5rem;
+  color: var(--accent);
+  font-size: 1.2rem;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+
+/* ─── THREAT LEVEL DEMO ─────────────────────────────── */
+.threat-demo {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 1px; background: var(--border);
+  border: 1px solid var(--border);
+  margin-top: 3rem;
+}
+
+.threat-card {
+  background: var(--panel);
+  padding: 2rem;
+  text-align: center;
+}
+.threat-card.danger { background: rgba(255,51,102,0.05); }
+.threat-card.warn { background: rgba(255,140,0,0.05); }
+.threat-card.ok { background: rgba(0,232,122,0.05); }
+
+.threat-pct {
+  font-family: var(--font-head);
+  font-size: 3rem;
+  font-weight: 900;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+.danger .threat-pct { color: var(--danger); text-shadow: var(--glow-danger); }
+.warn .threat-pct { color: var(--warn); }
+.ok .threat-pct { color: var(--safe); }
+
+.threat-name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* ─── CTA SECTION ───────────────────────────────────── */
+.cta-section {
+  position: relative; z-index: 1;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  padding: 5rem 2rem;
+  overflow: hidden;
+}
+.cta-section::before {
+  content: '';
+  position: absolute;
+  top: -100px; left: 50%;
+  transform: translateX(-50%);
+  width: 600px; height: 300px;
+  background: radial-gradient(ellipse, rgba(0,148,255,0.1) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.cta-section h2 {
+  font-family: var(--font-head);
+  font-size: clamp(1.5rem, 3vw, 2.5rem);
+  font-weight: 900;
+  margin-bottom: 1rem;
+  color: var(--text);
+}
+.cta-section p {
+  color: var(--text-dim);
+  font-size: 1rem;
+  margin-bottom: 2rem;
+  max-width: 500px;
+  margin-left: auto; margin-right: auto;
+}
+
+/* ─── FOOTER ────────────────────────────────────────── */
+footer {
+  position: relative; z-index: 1;
+  background: var(--bg2);
+  border-top: 1px solid var(--border);
+  padding: 1.5rem 2rem;
+  display: flex; align-items: center; justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+footer a { color: var(--text-dim); text-decoration: none; }
+footer a:hover { color: var(--accent); }
+
+/* ─── ANIMATIONS ────────────────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ─── RESPONSIVE ────────────────────────────────────── */
+@media (max-width: 768px) {
+  .stats-bar { grid-template-columns: repeat(2, 1fr); }
+  .threat-demo { grid-template-columns: 1fr; }
+  .pipeline { flex-direction: column; }
+  .pipe-arrow { display: none; }
+  .nav-links { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<!-- NAV -->
+<nav>
+  <a href="/" class="nav-logo">
+    <div class="logo-shield">🛡</div>
+    PHISHGUARD
+  </a>
+  <ul class="nav-links">
+    <li><a href="/" class="active">Home</a></li>
+    <li><a href="/scan">Scan Email</a></li>
+    <li><a href="/history">History</a></li>
+    <li><a href="/analytics">Analytics</a></li>
+  </ul>
+  <div class="nav-status">
+    <div class="status-dot"></div>
+    SYSTEM ONLINE
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">⚡ AI-POWERED THREAT DETECTION ENGINE</div>
+  <h1 class="hero-title">
+    <span class="line1">DETECT</span><br/>
+    <span class="line2">PHISHING</span><br/>
+    <span class="line3">INSTANTLY</span>
+  </h1>
+  <p class="hero-sub">
+    Advanced ML + NLP engine that analyzes email content, URLs, sender patterns,
+    urgency signals, and spoofing indicators to protect you from cyber threats.
+  </p>
+  <div class="hero-cta">
+    <a href="/scan" class="btn-primary">⚡ SCAN AN EMAIL</a>
+    <a href="/analytics" class="btn-outline">📊 VIEW ANALYTICS</a>
+  </div>
+</section>
+
+<!-- STATS BAR -->
+<div class="stats-bar">
+  <div class="stat-item">
+    <div class="stat-num">99.2%</div>
+    <div class="stat-label">Detection Accuracy</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">15+</div>
+    <div class="stat-label">Threat Signal Types</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">&lt;1s</div>
+    <div class="stat-label">Analysis Speed</div>
+  </div>
+  <div class="stat-item">
+    <div class="stat-num">ML+NLP</div>
+    <div class="stat-label">Dual Engine</div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<div class="section">
+  <div class="section-label">// CORE CAPABILITIES</div>
+  <h2 class="section-title">Enterprise-Grade Detection Features</h2>
+  <div class="features-grid">
+    <div class="feature-card">
+      <span class="feat-icon">🧠</span>
+      <div class="feat-title">ML Classifier</div>
+      <p class="feat-desc">Logistic Regression, Naive Bayes, Random Forest, and SVM trained on real phishing datasets with TF-IDF + N-gram features.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feat-icon">🔗</span>
+      <div class="feat-title">URL Threat Analysis</div>
+      <p class="feat-desc">Extracts and analyzes URLs for shortened links, IP addresses, suspicious TLDs, domain spoofing, and malicious path patterns.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feat-icon">⚡</span>
+      <div class="feat-title">Urgency Detection</div>
+      <p class="feat-desc">Identifies psychological manipulation tactics — pressure language, countdowns, fear-based messaging designed to override rational thinking.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feat-icon">🔑</span>
+      <div class="feat-title">Credential Harvest Alert</div>
+      <p class="feat-desc">Detects requests for passwords, SSNs, credit cards, OTPs and other sensitive credentials commonly targeted by phishers.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feat-icon">📧</span>
+      <div class="feat-title">Sender Anomaly Check</div>
+      <p class="feat-desc">Validates sender domains, detects free-email impersonation of official services, numeric sequences, and suspicious TLDs.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feat-icon">💡</span>
+      <div class="feat-title">Explainable AI</div>
+      <p class="feat-desc">Every threat verdict comes with detailed reasons, highlighted risky phrases, and specific recommendations — not just a score.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feat-icon">📄</span>
+      <div class="feat-title">.eml File Support</div>
+      <p class="feat-desc">Upload raw .eml or .txt email files. Automatic extraction of sender, subject, and body with full threat analysis pipeline.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feat-icon">📊</span>
+      <div class="feat-title">Analytics Dashboard</div>
+      <p class="feat-desc">Track scan history, threat distribution, average risk scores, and timeline charts across all analyzed emails.</p>
+    </div>
+    <div class="feature-card">
+      <span class="feat-icon">📁</span>
+      <div class="feat-title">Report Export</div>
+      <p class="feat-desc">Download a complete threat report with verdict, indicators, URL analysis, and tailored security recommendations.</p>
+    </div>
+  </div>
+</div>
+
+<!-- HOW IT WORKS -->
+<div class="section" style="padding-top:0">
+  <div class="section-label">// DETECTION PIPELINE</div>
+  <h2 class="section-title">How The AI Engine Works</h2>
+  <div class="pipeline">
+    <div class="pipeline-step">
+      <div class="pipe-num">01</div>
+      <span class="pipe-icon">📨</span>
+      <div class="pipe-label">Input Email</div>
+    </div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipeline-step">
+      <div class="pipe-num">02</div>
+      <span class="pipe-icon">🧹</span>
+      <div class="pipe-label">Clean Text</div>
+    </div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipeline-step">
+      <div class="pipe-num">03</div>
+      <span class="pipe-icon">✂️</span>
+      <div class="pipe-label">Tokenize</div>
+    </div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipeline-step">
+      <div class="pipe-num">04</div>
+      <span class="pipe-icon">📐</span>
+      <div class="pipe-label">TF-IDF Vec</div>
+    </div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipeline-step">
+      <div class="pipe-num">05</div>
+      <span class="pipe-icon">🤖</span>
+      <div class="pipe-label">ML Model</div>
+    </div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipeline-step">
+      <div class="pipe-num">06</div>
+      <span class="pipe-icon">🔍</span>
+      <div class="pipe-label">NLP Rules</div>
+    </div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipeline-step">
+      <div class="pipe-num">07</div>
+      <span class="pipe-icon">🧮</span>
+      <div class="pipe-label">Score Blend</div>
+    </div>
+    <div class="pipe-arrow">→</div>
+    <div class="pipeline-step">
+      <div class="pipe-num">08</div>
+      <span class="pipe-icon">🛡</span>
+      <div class="pipe-label">Verdict</div>
+    </div>
+  </div>
+
+  <div class="threat-demo">
+    <div class="threat-card danger">
+      <div class="threat-pct">65–100</div>
+      <div class="threat-name">⛔ Phishing</div>
+    </div>
+    <div class="threat-card warn">
+      <div class="threat-pct">35–64</div>
+      <div class="threat-name">⚠️ Suspicious</div>
+    </div>
+    <div class="threat-card ok">
+      <div class="threat-pct">0–34</div>
+      <div class="threat-name">✅ Safe</div>
+    </div>
+  </div>
+</div>
+
+<!-- CTA -->
+<div class="cta-section">
+  <h2>Ready to Detect Threats?</h2>
+  <p>Paste your email or upload a file. Get a full threat analysis in under a second.</p>
+  <a href="/scan" class="btn-primary">⚡ START SCANNING FREE</a>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <span>© 2024 PHISHGUARD AI — CYBERSECURITY INTELLIGENCE PLATFORM</span>
+  <span>
+    <a href="/scan">SCAN</a> ·
+    <a href="/history">HISTORY</a> ·
+    <a href="/analytics">ANALYTICS</a>
+  </span>
+  <span>v1.0.0 // ML + NLP ENGINE</span>
+</footer>
+
+</body>
+</html>

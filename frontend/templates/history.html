@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Scan History — PhishGuard AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:#050a0e;--bg2:#080f15;--panel:#0b141c;--panel2:#0e1a24;
+  --border:#1a2e3d;--accent:#00d4ff;--accent2:#0094ff;
+  --danger:#ff3366;--warn:#ff8c00;--safe:#00e87a;
+  --text:#c8dde8;--text-dim:#4a6678;--text-muted:#2a4052;
+  --font-mono:'Share Tech Mono',monospace;
+  --font-ui:'Rajdhani',sans-serif;
+  --font-head:'Orbitron',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui);min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.12) 2px,rgba(0,0,0,0.12) 4px);pointer-events:none;z-index:9999;}
+.grid-bg{position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+nav{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(5,10,14,0.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 2rem;height:60px;}
+.nav-logo{font-family:var(--font-head);font-size:1.1rem;font-weight:700;color:var(--accent);letter-spacing:2px;text-decoration:none;display:flex;align-items:center;gap:10px;}
+.nav-logo .logo-shield{width:30px;height:30px;border:2px solid var(--accent);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:0.9rem;}
+.nav-links{display:flex;gap:2rem;list-style:none;}
+.nav-links a{color:var(--text-dim);text-decoration:none;font-size:0.85rem;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;transition:color 0.2s;}
+.nav-links a:hover,.nav-links a.active{color:var(--accent);}
+.nav-status{display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:0.72rem;color:var(--safe);}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--safe);animation:blink 1.5s step-end infinite;}
+@keyframes blink{50%{opacity:0;}}
+
+.page{position:relative;z-index:1;padding-top:80px;max-width:1200px;margin:0 auto;}
+.page-header{padding:2rem 2rem 0;margin-bottom:2rem;}
+.page-label{font-family:var(--font-mono);font-size:0.72rem;color:var(--accent);letter-spacing:3px;text-transform:uppercase;margin-bottom:0.5rem;}
+.page-title{font-family:var(--font-head);font-size:1.8rem;font-weight:700;}
+
+.controls{display:flex;align-items:center;justify-content:space-between;padding:0 2rem 1.5rem;gap:1rem;flex-wrap:wrap;}
+.filter-group{display:flex;gap:6px;}
+.filter-btn{padding:7px 16px;background:transparent;border:1px solid var(--border);color:var(--text-dim);font-family:var(--font-ui);font-size:0.78rem;font-weight:600;letter-spacing:1px;text-transform:uppercase;cursor:pointer;border-radius:3px;transition:all 0.2s;}
+.filter-btn.active,.filter-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(0,212,255,0.05);}
+.filter-btn.all.active{border-color:var(--text-dim);color:var(--text);}
+.filter-btn.phishing.active{border-color:var(--danger);color:var(--danger);background:rgba(255,51,102,0.05);}
+.filter-btn.suspicious.active{border-color:var(--warn);color:var(--warn);background:rgba(255,140,0,0.05);}
+.filter-btn.safe.active{border-color:var(--safe);color:var(--safe);background:rgba(0,232,122,0.05);}
+
+.count-label{font-family:var(--font-mono);font-size:0.75rem;color:var(--text-muted);}
+.count-label b{color:var(--accent);}
+
+.history-table{margin:0 2rem 3rem;border:1px solid var(--border);}
+.table-header{display:grid;grid-template-columns:60px 1fr 180px 110px 80px 90px;background:var(--panel2);border-bottom:1px solid var(--border);padding:10px 16px;}
+.th{font-family:var(--font-mono);font-size:0.68rem;color:var(--text-muted);letter-spacing:1.5px;text-transform:uppercase;}
+
+.history-row{display:grid;grid-template-columns:60px 1fr 180px 110px 80px 90px;padding:14px 16px;border-bottom:1px solid var(--border);background:var(--panel);transition:background 0.15s;align-items:center;cursor:pointer;}
+.history-row:last-child{border-bottom:none;}
+.history-row:hover{background:var(--panel2);}
+
+.row-id{font-family:var(--font-mono);font-size:0.72rem;color:var(--text-muted);}
+.row-email{}
+.row-subject{font-size:0.88rem;font-weight:600;color:var(--text);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.row-sender{font-family:var(--font-mono);font-size:0.7rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.row-time{font-family:var(--font-mono);font-size:0.7rem;color:var(--text-dim);}
+.row-verdict{display:inline-flex;align-items:center;gap:5px;font-size:0.75rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding:4px 10px;border-radius:2px;}
+.row-verdict.PHISHING{background:rgba(255,51,102,0.1);color:var(--danger);}
+.row-verdict.SUSPICIOUS{background:rgba(255,140,0,0.1);color:var(--warn);}
+.row-verdict.SAFE{background:rgba(0,232,122,0.08);color:var(--safe);}
+.row-score{font-family:var(--font-head);font-size:1.1rem;font-weight:700;}
+.row-score.PHISHING{color:var(--danger);}
+.row-score.SUSPICIOUS{color:var(--warn);}
+.row-score.SAFE{color:var(--safe);}
+
+.empty-state{text-align:center;padding:5rem 2rem;color:var(--text-dim);}
+.empty-state .empty-icon{font-size:4rem;opacity:0.3;margin-bottom:1rem;}
+.empty-state p{font-family:var(--font-mono);font-size:0.8rem;color:var(--text-muted);margin-bottom:1.5rem;}
+.btn-go{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;background:linear-gradient(135deg,var(--accent2),var(--accent));color:#fff;border:none;font-family:var(--font-ui);font-size:0.85rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;text-decoration:none;border-radius:3px;}
+
+@media(max-width:768px){
+  .table-header,.history-row{grid-template-columns:40px 1fr 90px 60px;}
+  .th:nth-child(3),.th:nth-child(4),.row-time,.row-sender{display:none;}
+  .nav-links{display:none;}
+  .history-table,.controls{margin-left:1rem;margin-right:1rem;}
+}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<nav>
+  <a href="/" class="nav-logo"><div class="logo-shield">🛡</div>PHISHGUARD</a>
+  <ul class="nav-links">
+    <li><a href="/">Home</a></li>
+    <li><a href="/scan">Scan Email</a></li>
+    <li><a href="/history" class="active">History</a></li>
+    <li><a href="/analytics">Analytics</a></li>
+  </ul>
+  <div class="nav-status"><div class="status-dot"></div>SYSTEM ONLINE</div>
+</nav>
+
+<div class="page">
+  <div class="page-header">
+    <div class="page-label">// SCAN LOG DATABASE</div>
+    <h1 class="page-title">Detection History</h1>
+  </div>
+
+  <div class="controls">
+    <div class="filter-group">
+      <button class="filter-btn all active" onclick="filterHistory('ALL', this)">All</button>
+      <button class="filter-btn phishing" onclick="filterHistory('PHISHING', this)">⛔ Phishing</button>
+      <button class="filter-btn suspicious" onclick="filterHistory('SUSPICIOUS', this)">⚠️ Suspicious</button>
+      <button class="filter-btn safe" onclick="filterHistory('SAFE', this)">✅ Safe</button>
+    </div>
+    <div class="count-label">Showing <b id="countLabel">0</b> records</div>
+  </div>
+
+  <div class="history-table" id="historyTable">
+    <div class="table-header">
+      <div class="th">#</div>
+      <div class="th">Email</div>
+      <div class="th">Time (UTC)</div>
+      <div class="th">Verdict</div>
+      <div class="th">Score</div>
+      <div class="th">Level</div>
+    </div>
+    <div id="historyBody"></div>
+  </div>
+</div>
+
+<script>
+let allHistory = [];
+let currentFilter = 'ALL';
+
+async function loadHistory() {
+  try {
+    const res = await fetch('/api/history');
+    allHistory = await res.json();
+    renderHistory(allHistory);
+  } catch (e) {
+    document.getElementById('historyBody').innerHTML = '<div class="empty-state"><div class="empty-icon">⚠️</div><p>Could not load history</p></div>';
+  }
+}
+
+function filterHistory(filter, btn) {
+  currentFilter = filter;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const filtered = filter === 'ALL' ? allHistory : allHistory.filter(s => s.verdict === filter);
+  renderHistory(filtered);
+}
+
+function renderHistory(records) {
+  document.getElementById('countLabel').textContent = records.length;
+  const body = document.getElementById('historyBody');
+
+  if (records.length === 0) {
+    body.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">📭</div>
+        <p>NO SCAN RECORDS FOUND</p>
+        <a href="/scan" class="btn-go">⚡ SCAN YOUR FIRST EMAIL</a>
+      </div>`;
+    return;
+  }
+
+  const verdictIcon = { PHISHING: '⛔', SUSPICIOUS: '⚠️', SAFE: '✅' };
+  body.innerHTML = records.map(r => {
+    const dt = new Date(r.timestamp);
+    const timeStr = dt.toLocaleDateString() + ' ' + dt.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    return `
+      <div class="history-row" onclick="window.location='/scan'">
+        <div class="row-id">#${r.id}</div>
+        <div class="row-email">
+          <div class="row-subject">${escHtml(r.subject)}</div>
+          <div class="row-sender">${escHtml(r.sender)}</div>
+        </div>
+        <div class="row-time">${timeStr}</div>
+        <div>
+          <span class="row-verdict ${r.verdict}">${verdictIcon[r.verdict]||''} ${r.verdict}</span>
+        </div>
+        <div class="row-score ${r.verdict}">${r.score}</div>
+        <div style="font-size:0.75rem;font-weight:600;letter-spacing:1px;color:var(--text-dim)">${r.threat_level}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function escHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+loadHistory();
+</script>
+</body>
+</html>
